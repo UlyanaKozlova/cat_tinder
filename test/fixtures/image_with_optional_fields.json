@@ -1,0 +1,23 @@
+{
+  "id": "0XYvRd7oD",
+  "url": "https://cdn2.thecatapi.com/images/0XYvRd7oD.jpg",
+  "breeds": [
+    {
+      "id": "abys",
+      "name": "Abyssinian",
+      "species_id": "1",
+      "life_span": "14-17",
+      "temperament": "Active, Energetic, Independent, Intelligent, Gentle, Curious, Playful",
+      "origin": "Egypt",
+      "country_code": "EG",
+      "description": "Description for response-format testing.",
+      "bred_for": null,
+      "perfect_for": null,
+      "breed_group": "Short-haired",
+      "history": "Historical information for response-format testing.",
+      "alt_names": "Aby",
+      "wikipedia_url": null,
+      "reference_image_id": "KWdLHmOqc"
+    }
+  ]
+}
