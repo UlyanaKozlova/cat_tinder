@@ -102,6 +102,34 @@ void main() {
     expect(find.text('Breed c'), findsOneWidget);
   });
 
+  appTest('a stale retry cannot request another unseen cat after recovery', (
+    tester,
+  ) async {
+    var calls = 0;
+    final client = MockClient((_) async {
+      calls++;
+      return calls == 1
+          ? http.Response('unavailable', 500)
+          : http.Response(jsonEncode([catJson('b')]), 200);
+    });
+    addTearDown(client.close);
+    final repo = HttpCatRepository(
+      client: client,
+      config: const CatApiConfig(apiKey: 'test-only-value'),
+    );
+    await tester.pumpWidget(CatTinderApp(repository: repo));
+    await tester.pump();
+    await tester.pump();
+    await makeVisible(tester, 'retry_button');
+    await tester.tap(control('retry_button'));
+    await tester.tap(control('retry_button'));
+    await tester.pump();
+    await tester.pump();
+    expect(calls, 2);
+    expect(find.text('Breed b'), findsOneWidget);
+    expect(counter('0'), findsOneWidget);
+  });
+
   appTest('right swipe likes, left swipe skips', (tester) async {
     final repo = PendingRepository();
     await start(tester, repo);
@@ -117,6 +145,74 @@ void main() {
     expect(counter('1'), findsOneWidget);
     repo.cats.last.complete(sampleCat('c'));
     await tester.pump();
+  });
+
+  appTest('a stale catalog retry cannot discard the recovered list', (
+    tester,
+  ) async {
+    var catalogCalls = 0;
+    final client = MockClient((request) async {
+      if (request.url.path.endsWith('images/search')) {
+        return http.Response(jsonEncode([catJson()]), 200);
+      }
+      catalogCalls++;
+      return catalogCalls == 1
+          ? http.Response('unavailable', 500)
+          : http.Response(jsonEncode([breedJson()]), 200);
+    });
+    addTearDown(client.close);
+    final repo = HttpCatRepository(
+      client: client,
+      config: const CatApiConfig(apiKey: 'test-only-value'),
+    );
+    await tester.pumpWidget(CatTinderApp(repository: repo));
+    await tester.pump();
+    await tester.pump();
+    await tap(tester, 'breeds_tab');
+    await tester.pump();
+    expect(
+      find.text('Сервис не вернул данные. Попробуйте ещё раз.'),
+      findsOneWidget,
+    );
+    await tester.tap(control('retry_button'));
+    await tester.tap(control('retry_button'));
+    await tester.pump();
+    await tester.pump();
+    expect(catalogCalls, 2);
+    expect(find.text('Breed a'), findsOneWidget);
+    expect(counter('0'), findsOneWidget);
+  });
+
+  appTest('an immediate next-cat failure is shown and can recover', (
+    tester,
+  ) async {
+    var calls = 0;
+    final client = MockClient((_) async {
+      calls++;
+      return calls == 2
+          ? http.Response('unavailable', 500)
+          : http.Response(jsonEncode([catJson()]), 200);
+    });
+    addTearDown(client.close);
+    final repo = HttpCatRepository(
+      client: client,
+      config: const CatApiConfig(apiKey: 'test-only-value'),
+    );
+    await tester.pumpWidget(CatTinderApp(repository: repo));
+    await tester.pump();
+    await tester.pump();
+    await tap(tester, 'like_button');
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(
+      find.text('Сервис не вернул данные. Попробуйте ещё раз.'),
+      findsOneWidget,
+    );
+    expect(counter('1'), findsOneWidget);
+    await tap(tester, 'retry_button');
+    await tester.pump();
+    expect(find.text('Breed a'), findsOneWidget);
+    expect(counter('1'), findsOneWidget);
+    expect(calls, 3);
   });
 
   appTest('details keep the photo; Back and tabs keep the current cat', (

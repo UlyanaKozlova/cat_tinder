@@ -31,10 +31,17 @@ class _HomePageState extends State<HomePage> {
 
   bool get _canReact => !_busy && !_consumed && _cat != null;
 
+  Future<T> _forBuilder<T>(Future<T> future) {
+    // FutureBuilder subscribes during the next frame. Observe errors now;
+    // they remain on the same future and are still shown by FutureBuilder.
+    future.ignore();
+    return future;
+  }
+
   @override
   void initState() {
     super.initState();
-    _catFuture = _fetchCat(++_catRequest);
+    _catFuture = _forBuilder(_fetchCat(++_catRequest));
   }
 
   @override
@@ -62,11 +69,11 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  void _retryCat() {
-    if (_busy) return;
+  void _retryCat(int renderedRequest) {
+    if (_busy || renderedRequest != _catRequest) return;
     setState(() {
       _busy = true;
-      _catFuture = _fetchCat(++_catRequest);
+      _catFuture = _forBuilder(_fetchCat(++_catRequest));
     });
   }
 
@@ -76,7 +83,7 @@ class _HomePageState extends State<HomePage> {
       _consumed = true;
       _busy = true;
       if (like) _likes++;
-      _catFuture = _fetchCat(++_catRequest);
+      _catFuture = _forBuilder(_fetchCat(++_catRequest));
     });
   }
 
@@ -93,16 +100,16 @@ class _HomePageState extends State<HomePage> {
       _tab = tab;
       if (tab == 1 && _breedsFuture == null) {
         _breedsBusy = true;
-        _breedsFuture = _fetchBreeds();
+        _breedsFuture = _forBuilder(_fetchBreeds());
       }
     });
   }
 
-  void _retryBreeds() {
-    if (_breedsBusy) return;
+  void _retryBreeds(Future<List<Breed>> renderedFuture) {
+    if (_breedsBusy || renderedFuture != _breedsFuture) return;
     setState(() {
       _breedsBusy = true;
-      _breedsFuture = _fetchBreeds();
+      _breedsFuture = _forBuilder(_fetchBreeds());
     });
   }
 
@@ -285,7 +292,7 @@ class _HomePageState extends State<HomePage> {
     if (snapshot.hasError || !snapshot.hasData) {
       return StatusView(
         message: errorMessage(snapshot.error),
-        onRetry: _retryCat,
+        onRetry: () => _retryCat(renderedRequest),
       );
     }
     final cat = snapshot.requireData;
@@ -385,7 +392,7 @@ class _HomePageState extends State<HomePage> {
             child: SingleChildScrollView(
               child: StatusView(
                 message: errorMessage(snapshot.error),
-                onRetry: _retryBreeds,
+                onRetry: () => _retryBreeds(future),
               ),
             ),
           );
