@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ui' show SemanticsAction;
 
 import 'package:cat_tinder/app.dart';
 import 'package:cat_tinder/config.dart';
@@ -69,6 +70,44 @@ void main() {
     debugNetworkImageHttpClientProvider = null;
     PaintingBinding.instance.imageCache.clear();
     PaintingBinding.instance.imageCache.clearLiveImages();
+  });
+
+  appTest('actions expose distinct accessible buttons and a breed label', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    try {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final repo = PendingRepository();
+      await start(tester, repo);
+      void expectAction(String id, String label) {
+        final nodes = find.semantics
+            .byPredicate((node) => node.identifier == id)
+            .evaluate();
+        expect(nodes, hasLength(1), reason: id);
+        final data = nodes.single.getSemanticsData();
+        expect(data.label, label);
+        expect(data.hasAction(SemanticsAction.tap), isTrue);
+      }
+
+      expectAction('like_button', 'Нравится');
+      expectAction('dislike_button', 'Пропустить');
+      final breed = find.semantics.byPredicate(
+        (n) => n.identifier == 'cat_breed_name',
+      );
+      expect(breed.evaluate().single.label, 'Breed a');
+      await tap(tester, 'like_button');
+      repo.cats.last.completeError(
+        const CatApiException(CatApiFailure.network, 'Нет сети'),
+      );
+      await tester.pump();
+      expectAction('retry_button', 'Повторить');
+    } finally {
+      semantics.dispose();
+    }
   });
 
   appTest('a stale button cannot like an unseen next card', (tester) async {

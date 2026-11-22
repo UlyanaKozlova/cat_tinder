@@ -234,29 +234,29 @@ class _HomePageState extends State<HomePage> {
                 Row(
                   children: [
                     Expanded(
-                      child: Semantics(
-                        identifier: 'dislike_button',
+                      child: OutlinedButton.icon(
                         key: const Key('dislike_button'),
-                        child: OutlinedButton.icon(
-                          onPressed: canReact
-                              ? () => _react(false, renderedRequest)
-                              : null,
-                          icon: const Icon(Icons.close_rounded),
-                          label: const Text('Пропустить'),
+                        onPressed: canReact
+                            ? () => _react(false, renderedRequest)
+                            : null,
+                        icon: const Icon(Icons.close_rounded),
+                        label: Semantics(
+                          identifier: 'dislike_button',
+                          child: const Text('Пропустить'),
                         ),
                       ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
-                      child: Semantics(
-                        identifier: 'like_button',
+                      child: FilledButton.icon(
                         key: const Key('like_button'),
-                        child: FilledButton.icon(
-                          onPressed: canReact
-                              ? () => _react(true, renderedRequest)
-                              : null,
-                          icon: const Icon(Icons.favorite_rounded),
-                          label: const Text('Нравится'),
+                        onPressed: canReact
+                            ? () => _react(true, renderedRequest)
+                            : null,
+                        icon: const Icon(Icons.favorite_rounded),
+                        label: Semantics(
+                          identifier: 'like_button',
+                          child: const Text('Нравится'),
                         ),
                       ),
                     ),
@@ -351,6 +351,7 @@ class _HomePageState extends State<HomePage> {
                   children: [
                     Semantics(
                       identifier: 'cat_breed_name',
+                      container: true,
                       key: const Key('cat_breed_name'),
                       child: Text(
                         cat.breed.name,

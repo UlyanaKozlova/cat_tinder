@@ -32,13 +32,13 @@ class StatusView extends StatelessWidget {
         Text(message, textAlign: TextAlign.center),
         if (onRetry != null) ...[
           const SizedBox(height: 16),
-          Semantics(
-            identifier: 'retry_button',
+          FilledButton.icon(
             key: const Key('retry_button'),
-            child: FilledButton.icon(
-              onPressed: onRetry,
-              icon: const Icon(Icons.refresh_rounded),
-              label: const Text('Повторить'),
+            onPressed: onRetry,
+            icon: const Icon(Icons.refresh_rounded),
+            label: Semantics(
+              identifier: 'retry_button',
+              child: const Text('Повторить'),
             ),
           ),
         ],
