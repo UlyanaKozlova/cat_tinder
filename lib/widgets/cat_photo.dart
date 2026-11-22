@@ -19,6 +19,8 @@ class CatPhoto extends StatefulWidget {
 }
 
 class _CatPhotoState extends State<CatPhoto> {
+  // The photo CDN serves public images without CORS headers for byte fetches.
+  static const _webImageStrategy = WebHtmlElementStrategy.prefer;
   int _attempt = 0;
   bool _retrying = false;
 
@@ -26,7 +28,7 @@ class _CatPhotoState extends State<CatPhoto> {
     if (_retrying) return;
     _retrying = true;
     final url = widget.url;
-    await NetworkImage(url).evict();
+    await NetworkImage(url, webHtmlElementStrategy: _webImageStrategy).evict();
     if (!mounted) return;
     setState(() {
       _retrying = false;
@@ -42,6 +44,7 @@ class _CatPhotoState extends State<CatPhoto> {
       color: Theme.of(context).colorScheme.primaryContainer,
       child: Image.network(
         widget.url,
+        webHtmlElementStrategy: _webImageStrategy,
         key: ValueKey('${widget.url}:$_attempt'),
         fit: widget.fit,
         semanticLabel: 'Фотография кота',
