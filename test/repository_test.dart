@@ -104,6 +104,29 @@ void main() {
     });
   }
 
+  test('a public image without breed data offers an API key check', () async {
+    final client = MockClient(
+      (_) async => http.Response(
+        jsonEncode([
+          {'id': 'cat', 'url': 'https://images.test/a.png'},
+        ]),
+        200,
+      ),
+    );
+    addTearDown(client.close);
+    final repo = HttpCatRepository(client: client, config: config);
+    await expectLater(
+      repo.loadCat(),
+      throwsA(
+        isA<CatApiException>().having(
+          (error) => error.message,
+          'message',
+          contains('проверьте ключ'),
+        ),
+      ),
+    );
+  });
+
   test('connection error is represented as a network failure', () async {
     final client = MockClient(
       (_) async => throw http.ClientException('offline'),

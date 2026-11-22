@@ -50,7 +50,11 @@ class HttpCatRepository implements CatRepository {
     try {
       return Cat.fromJson(data.first as Map<String, dynamic>);
     } on FormatException {
-      throw _invalidData;
+      throw const CatApiException(
+        CatApiFailure.data,
+        'Не удалось получить фото и породу кота. Повторите запрос. '
+        'Если ошибка повторится, проверьте ключ TheCatAPI.',
+      );
     }
   }
 
