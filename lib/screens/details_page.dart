@@ -12,19 +12,22 @@ class CatDetailsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Знакомимся ближе')),
-    body: Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 680),
-        child: ListView(
-          padding: const EdgeInsets.all(20),
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(24),
-              child: CatPhoto(url: cat.imageUrl, fit: BoxFit.contain),
-            ),
-            const SizedBox(height: 24),
-            BreedInformation(breed: cat.breed, full: true),
-          ],
+    body: SafeArea(
+      top: false,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 680),
+          child: ListView(
+            padding: const EdgeInsets.all(20),
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(24),
+                child: CatPhoto(url: cat.imageUrl, fit: BoxFit.contain),
+              ),
+              const SizedBox(height: 24),
+              BreedInformation(breed: cat.breed, full: true),
+            ],
+          ),
         ),
       ),
     ),
@@ -39,12 +42,15 @@ class BreedDetailsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('О породе')),
-    body: Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 680),
-        child: ListView(
-          padding: const EdgeInsets.all(24),
-          children: [BreedInformation(breed: breed)],
+    body: SafeArea(
+      top: false,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 680),
+          child: ListView(
+            padding: const EdgeInsets.all(24),
+            children: [BreedInformation(breed: breed)],
+          ),
         ),
       ),
     ),
@@ -61,36 +67,40 @@ class BreedInformation extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final facts = full ? breed.facts : breed.summary;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(breed.name, style: theme.textTheme.headlineMedium),
-        const SizedBox(height: 16),
-        Text(
-          breed.description ?? 'Описание этой породы пока не указано.',
-          style: theme.textTheme.bodyLarge?.copyWith(height: 1.6),
-        ),
-        const SizedBox(height: 28),
-        Text('Характер и особенности', style: theme.textTheme.titleLarge),
-        const SizedBox(height: 12),
-        for (final fact in facts)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  fact.label,
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    color: theme.colorScheme.primary,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                SelectableText(fact.value, style: theme.textTheme.bodyLarge),
-              ],
-            ),
+    return SelectionArea(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(breed.name, style: theme.textTheme.headlineMedium),
+          const SizedBox(height: 16),
+          Text(
+            breed.description ?? 'Описание этой породы пока не указано.',
+            style: theme.textTheme.bodyLarge?.copyWith(height: 1.6),
           ),
-      ],
+          if (facts.isNotEmpty) ...[
+            const SizedBox(height: 28),
+            Text('Характер и особенности', style: theme.textTheme.titleLarge),
+            const SizedBox(height: 12),
+          ],
+          for (final fact in facts)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    fact.label,
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: theme.colorScheme.primary,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(fact.value, style: theme.textTheme.bodyLarge),
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

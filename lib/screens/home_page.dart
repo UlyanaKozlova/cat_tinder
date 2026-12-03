@@ -19,21 +19,15 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   late Future<Cat> _catFuture;
   Future<List<Breed>>? _breedsFuture;
-  Cat? _cat;
   int _likes = 0;
   int _tab = 0;
-  int _catRequest = 0;
-  bool _busy = true;
-  bool _consumed = true;
-  bool _breedsBusy = false;
   double _dragDistance = 0;
-  int? _dragRequest;
+  Future<Cat>? _dragRequest;
 
-  bool get _canReact => !_busy && !_consumed && _cat != null;
-
-  Future<T> _forBuilder<T>(Future<T> future) {
-    // FutureBuilder subscribes during the next frame. Observe errors now;
-    // they remain on the same future and are still shown by FutureBuilder.
+  Future<T> _request<T>(Future<T> Function() load) {
+    // Each attempt has its own identity, even when the repository caches a Future.
+    final future = Future<T>.microtask(load);
+    // An immediate error must remain observable until FutureBuilder subscribes.
     future.ignore();
     return future;
   }
@@ -41,79 +35,35 @@ class _HomePageState extends State<HomePage> {
   @override
   void initState() {
     super.initState();
-    _catFuture = _forBuilder(_fetchCat(++_catRequest));
+    _catFuture = _request(widget.repository.loadCat);
   }
 
-  @override
-  void dispose() {
-    _catRequest++;
-    super.dispose();
-  }
-
-  Future<Cat> _fetchCat(int request) async {
-    try {
-      final cat = await widget.repository.loadCat();
-      if (mounted && request == _catRequest) {
-        setState(() {
-          _cat = cat;
-          _busy = false;
-          _consumed = false;
-        });
-      }
-      return cat;
-    } catch (error) {
-      if (mounted && request == _catRequest) {
-        setState(() => _busy = false);
-      }
-      rethrow;
-    }
-  }
-
-  void _retryCat(int renderedRequest) {
-    if (_busy || renderedRequest != _catRequest) return;
+  void _nextCat(Future<Cat> displayed, {bool like = false}) {
+    if (displayed != _catFuture || _tab != 0) return;
     setState(() {
-      _busy = true;
-      _catFuture = _forBuilder(_fetchCat(++_catRequest));
-    });
-  }
-
-  void _react(bool like, int renderedRequest) {
-    if (!_canReact || renderedRequest != _catRequest) return;
-    setState(() {
-      _consumed = true;
-      _busy = true;
       if (like) _likes++;
-      _catFuture = _forBuilder(_fetchCat(++_catRequest));
+      _catFuture = _request(widget.repository.loadCat);
     });
-  }
-
-  Future<List<Breed>> _fetchBreeds() async {
-    try {
-      return await widget.repository.loadBreeds();
-    } finally {
-      if (mounted) setState(() => _breedsBusy = false);
-    }
   }
 
   void _selectTab(int tab) {
     setState(() {
       _tab = tab;
-      if (tab == 1 && _breedsFuture == null) {
-        _breedsBusy = true;
-        _breedsFuture = _forBuilder(_fetchBreeds());
+      if (tab == 1) {
+        _breedsFuture ??= _request(widget.repository.loadBreeds);
       }
     });
   }
 
   void _retryBreeds(Future<List<Breed>> renderedFuture) {
-    if (_breedsBusy || renderedFuture != _breedsFuture) return;
+    if (renderedFuture != _breedsFuture || _tab != 1) return;
     setState(() {
-      _breedsBusy = true;
-      _breedsFuture = _forBuilder(_fetchBreeds());
+      _breedsFuture = _request(widget.repository.loadBreeds);
     });
   }
 
-  void _openCat(Cat cat) {
+  void _openCat(Cat cat, Future<Cat> displayed) {
+    if (displayed != _catFuture || _tab != 0) return;
     Navigator.of(
       context,
     ).push<void>(MaterialPageRoute(builder: (_) => CatDetailsPage(cat: cat)));
@@ -207,15 +157,13 @@ class _HomePageState extends State<HomePage> {
   );
 
   Widget _catsView(BuildContext context) {
-    final renderedRequest = _catRequest;
+    final renderedRequest = _catFuture;
     return FutureBuilder<Cat>(
-      future: _catFuture,
+      future: renderedRequest,
       builder: (context, snapshot) {
         final canReact =
             snapshot.connectionState == ConnectionState.done &&
-            snapshot.hasData &&
-            !snapshot.hasError &&
-            _canReact;
+            snapshot.hasData;
         return Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 600),
@@ -237,7 +185,7 @@ class _HomePageState extends State<HomePage> {
                       child: OutlinedButton.icon(
                         key: const Key('dislike_button'),
                         onPressed: canReact
-                            ? () => _react(false, renderedRequest)
+                            ? () => _nextCat(renderedRequest)
                             : null,
                         icon: const Icon(Icons.close_rounded),
                         label: Semantics(
@@ -251,7 +199,7 @@ class _HomePageState extends State<HomePage> {
                       child: FilledButton.icon(
                         key: const Key('like_button'),
                         onPressed: canReact
-                            ? () => _react(true, renderedRequest)
+                            ? () => _nextCat(renderedRequest, like: true)
                             : null,
                         icon: const Icon(Icons.favorite_rounded),
                         label: Semantics(
@@ -279,7 +227,7 @@ class _HomePageState extends State<HomePage> {
   Widget _catContent(
     BuildContext context,
     AsyncSnapshot<Cat> snapshot,
-    int renderedRequest,
+    Future<Cat> renderedRequest,
   ) {
     if (snapshot.connectionState != ConnectionState.done) {
       return const SizedBox(
@@ -289,10 +237,10 @@ class _HomePageState extends State<HomePage> {
         ),
       );
     }
-    if (snapshot.hasError || !snapshot.hasData) {
+    if (snapshot.hasError) {
       return StatusView(
         message: errorMessage(snapshot.error),
-        onRetry: () => _retryCat(renderedRequest),
+        onRetry: () => _nextCat(renderedRequest),
       );
     }
     final cat = snapshot.requireData;
@@ -302,9 +250,7 @@ class _HomePageState extends State<HomePage> {
       child: GestureDetector(
         onHorizontalDragStart: (_) {
           _dragDistance = 0;
-          _dragRequest = _canReact && renderedRequest == _catRequest
-              ? renderedRequest
-              : null;
+          _dragRequest = renderedRequest;
         },
         onHorizontalDragUpdate: (details) => _dragDistance += details.delta.dx,
         onHorizontalDragEnd: (details) {
@@ -312,9 +258,9 @@ class _HomePageState extends State<HomePage> {
           final request = _dragRequest;
           if (request != null &&
               (_dragDistance.abs() >= 72 || velocity.abs() >= 350)) {
-            _react(
-              (_dragDistance == 0 ? velocity : _dragDistance) > 0,
+            _nextCat(
               request,
+              like: (_dragDistance == 0 ? velocity : _dragDistance) > 0,
             );
           }
           _dragRequest = null;
@@ -336,7 +282,7 @@ class _HomePageState extends State<HomePage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               InkWell(
-                onTap: () => _openCat(cat),
+                onTap: () => _openCat(cat, renderedRequest),
                 child: LayoutBuilder(
                   builder: (context, constraints) => CatPhoto(
                     url: cat.imageUrl,
@@ -388,7 +334,7 @@ class _HomePageState extends State<HomePage> {
             ),
           );
         }
-        if (snapshot.hasError || !snapshot.hasData) {
+        if (snapshot.hasError) {
           return Center(
             child: SingleChildScrollView(
               child: StatusView(
@@ -414,7 +360,7 @@ class _HomePageState extends State<HomePage> {
                   child: ListTile(
                     contentPadding: const EdgeInsets.all(16),
                     leading: CircleAvatar(
-                      child: Text(breed.name.substring(0, 1)),
+                      child: Text(breed.name.characters.first),
                     ),
                     title: Text(breed.name),
                     subtitle: Text(breed.origin ?? 'Узнать о породе'),

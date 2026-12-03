@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
+import '../config.dart';
 import 'status_view.dart';
 
 class CatPhoto extends StatefulWidget {
@@ -48,23 +51,52 @@ class _CatPhotoState extends State<CatPhoto> {
         key: ValueKey('${widget.url}:$_attempt'),
         fit: widget.fit,
         semanticLabel: 'Фотография кота',
-        loadingBuilder: (context, image, progress) => progress == null
-            ? image
-            : const Center(
-                child: CircularProgressIndicator(
-                  semanticsLabel: 'Загрузка фотографии',
-                ),
-              ),
-        errorBuilder: (context, error, stackTrace) => Center(
-          child: SingleChildScrollView(
-            child: StatusView(
-              message: 'Фотография не загрузилась',
-              compact: true,
-              onRetry: _retry,
-            ),
-          ),
-        ),
+        frameBuilder: (context, image, frame, _) =>
+            frame == null ? _WaitingForPhoto(onRetry: _retry) : image,
+        errorBuilder: (context, error, stackTrace) =>
+            _photoError('Фотография не загрузилась', _retry),
       ),
     ),
   );
+}
+
+Widget _photoError(String message, VoidCallback onRetry) => Center(
+  child: SingleChildScrollView(
+    child: StatusView(message: message, compact: true, onRetry: onRetry),
+  ),
+);
+
+class _WaitingForPhoto extends StatefulWidget {
+  const _WaitingForPhoto({required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  State<_WaitingForPhoto> createState() => _WaitingForPhotoState();
+}
+
+class _WaitingForPhotoState extends State<_WaitingForPhoto> {
+  late final Timer _deadline;
+  bool _timedOut = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _deadline = Timer(networkTimeout, () => setState(() => _timedOut = true));
+  }
+
+  @override
+  void dispose() {
+    _deadline.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => _timedOut
+      ? _photoError('Фотография долго не загружается', widget.onRetry)
+      : const Center(
+          child: CircularProgressIndicator(
+            semanticsLabel: 'Загрузка фотографии',
+          ),
+        );
 }

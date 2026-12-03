@@ -28,7 +28,7 @@ class HttpCatRepository implements CatRepository {
   HttpCatRepository({
     required http.Client client,
     required CatApiConfig config,
-    this.timeout = const Duration(seconds: 10),
+    this.timeout = networkTimeout,
   }) : _client = client,
        _config = config;
 
@@ -98,16 +98,24 @@ class HttpCatRepository implements CatRepository {
       queryParameters: query,
     );
     try {
-      final request = http.Request('GET', uri)
-        ..followRedirects = false
-        ..headers.addAll({
-          'x-api-key': _config.apiKey.trim(),
-          'Accept': 'application/json',
-        });
+      final abort = Completer<void>();
+      final request =
+          http.AbortableRequest('GET', uri, abortTrigger: abort.future)
+            ..followRedirects = false
+            ..headers.addAll({
+              'x-api-key': _config.apiKey.trim(),
+              'Accept': 'application/json',
+            });
       final response = await _client
           .send(request)
           .then(http.Response.fromStream)
-          .timeout(timeout);
+          .timeout(
+            timeout,
+            onTimeout: () {
+              abort.complete();
+              throw TimeoutException('TheCatAPI', timeout);
+            },
+          );
       if (response.statusCode == 401 || response.statusCode == 403) {
         throw const CatApiException(
           CatApiFailure.access,

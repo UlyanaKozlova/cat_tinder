@@ -9,6 +9,7 @@
       "life_span": "14-17",
       "temperament": "Active, Energetic, Independent, Intelligent, Gentle, Curious, Playful",
       "origin": "Egypt",
+      "height": {"imperial": "10-12", "metric": "25-30"},
       "country_code": "EG",
       "description": "Description for response-format testing.",
       "bred_for": null,

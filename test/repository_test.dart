@@ -33,6 +33,16 @@ void main() {
               as Map<String, dynamic>;
       final cat = Cat.fromJson(data);
       expect(cat.breed.name, 'Abyssinian');
+      expect(
+        cat.breed.facts.singleWhere((fact) => fact.label == 'Рост').value,
+        '25-30 см',
+      );
+      expect(
+        cat.breed.facts
+            .singleWhere((fact) => fact.label == 'Рост (дюймы)')
+            .value,
+        '10-12',
+      );
       expect(cat.breed.summary.last.value, 'Не указано');
       expect(
         cat.breed.facts.any((fact) => fact.label == 'История породы'),
@@ -149,6 +159,28 @@ void main() {
     pending.complete(http.Response(jsonEncode([catJson()]), 200));
   });
 
+  test('timeout aborts a stalled response body', () async {
+    final body = StreamController<List<int>>();
+    addTearDown(body.close);
+    Future<void>? cancellation;
+    final client = MockClient.streaming((request, _) async {
+      if (request is http.Abortable) cancellation = request.abortTrigger;
+      return http.StreamedResponse(body.stream, 200);
+    });
+    addTearDown(client.close);
+    final repo = HttpCatRepository(
+      client: client,
+      config: config,
+      timeout: const Duration(milliseconds: 5),
+    );
+    await expectLater(
+      repo.loadBreeds(),
+      throwsA(failure(CatApiFailure.timeout)),
+    );
+    expect(cancellation, isNotNull);
+    await expectLater(cancellation, completes);
+  });
+
   test(
     'missing key and insecure base URL fail before sending a request',
     () async {
@@ -176,9 +208,14 @@ void main() {
   );
 
   test('nullable breed fields remain explicit and full facts are retained', () {
-    final empty = Breed.fromJson({'id': 'a', 'name': 'Breed a'});
+    final empty = Breed.fromJson({
+      'id': 'a',
+      'name': 'Breed a',
+      'life_span': '  ',
+    });
     expect(empty.summary, hasLength(4));
     expect(empty.summary.every((fact) => fact.value == 'Не указано'), isTrue);
+    expect(empty.facts, isEmpty);
     final complete = sampleBreed();
     expect(
       complete.facts.any(

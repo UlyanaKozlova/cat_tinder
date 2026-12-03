@@ -1,3 +1,5 @@
+const networkTimeout = Duration(seconds: 10);
+
 class CatApiConfig {
   const CatApiConfig({
     required this.apiKey,

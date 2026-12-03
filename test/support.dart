@@ -61,10 +61,13 @@ class ImmediateRepository implements CatRepository {
 class ImageClient extends Fake implements HttpClient {
   bool fail = false;
   int requests = 0;
+  Future<void>? waitForHeaders;
 
   @override
   Future<HttpClientRequest> getUrl(Uri url) async {
     requests++;
+    final pending = waitForHeaders;
+    if (pending != null) await pending;
     return _ImageRequest(fail);
   }
 }

@@ -50,8 +50,16 @@ class Breed {
       }
     }
     for (final entry in json.entries) {
-      if (_internalFields.contains(entry.key) || entry.value == null) continue;
-      final value = _formatValue(entry.key, entry.value);
+      final raw = entry.value;
+      if (_internalFields.contains(entry.key) || raw == null) continue;
+      if (entry.key == 'height' && raw is Map<String, dynamic>) {
+        final metric = _optionalText(raw, 'metric');
+        final imperial = _optionalText(raw, 'imperial');
+        if (metric != null) facts.add(BreedFact('Рост', '$metric см'));
+        if (imperial != null) facts.add(BreedFact('Рост (дюймы)', imperial));
+        continue;
+      }
+      final value = _formatValue(entry.key, raw);
       if (value.isNotEmpty) {
         facts.add(BreedFact(_labels[entry.key] ?? entry.key, value));
       }
@@ -116,6 +124,7 @@ class Breed {
     'country_code': 'Код страны',
     'country_codes': 'Коды стран',
     'life_span': 'Продолжительность жизни',
+    'height': 'Рост',
     'alt_names': 'Другие названия',
     'breed_group': 'Группа пород',
     'history': 'История породы',
@@ -150,14 +159,15 @@ class Breed {
     'wikipedia_url': 'Wikipedia',
   };
 
-  static String _formatValue(String key, Object? value) {
-    if (value == null) return '';
+  static String _formatValue(String key, Object value) {
+    if (value is String) {
+      final text = value.trim();
+      return key == 'life_span' && text.isNotEmpty ? '$text лет' : text;
+    }
     if (_flags.contains(key) && value is num) {
       return value == 0 ? 'Нет' : 'Да';
     }
     if (_ratings.contains(key) && value is num) return '$value / 5';
-    if (key == 'life_span') return '$value лет';
-    if (value is String) return value.trim();
     if (value is List) return value.map((item) => '$item').join(', ');
     if (value is Map) {
       return value.entries

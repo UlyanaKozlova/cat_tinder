@@ -5,6 +5,7 @@ import 'dart:ui' show SemanticsAction;
 import 'package:cat_tinder/app.dart';
 import 'package:cat_tinder/config.dart';
 import 'package:cat_tinder/data/cat_repository.dart';
+import 'package:cat_tinder/screens/details_page.dart';
 import 'package:cat_tinder/widgets/cat_photo.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -261,12 +262,13 @@ void main() {
     await start(tester, repo);
     await tester.tap(find.byType(CatPhoto));
     await finishRoute(tester);
+    expect(find.byTooltip('Назад'), findsOneWidget);
     expect(
       tester.widget<CatPhoto>(find.byType(CatPhoto)).url,
       sampleCat().imageUrl,
     );
     expect(find.text('Description a'), findsOneWidget);
-    await tester.pageBack();
+    await tester.tap(find.byTooltip('Назад'));
     await finishRoute(tester);
     expect(find.text('Breed a'), findsOneWidget);
     expect(repo.cats, hasLength(1));
@@ -285,7 +287,7 @@ void main() {
     ]) {
       expect(find.text(label), findsOneWidget);
     }
-    await tester.pageBack();
+    await tester.binding.handlePopRoute();
     await finishRoute(tester);
     await tester.tap(find.text('Коты'));
     await tester.pump();
@@ -296,6 +298,24 @@ void main() {
     expect(repo.cats, hasLength(1));
   });
 
+  appTest('a consumed photo cannot open details before the next frame', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final repo = PendingRepository();
+    await start(tester, repo);
+    await tester.tap(control('like_button'));
+    await tester.tap(find.byType(CatPhoto));
+    repo.cats.last.complete(sampleCat('b'));
+    await finishRoute(tester);
+    expect(find.text('Знакомимся ближе'), findsNothing);
+    expect(find.text('Breed b'), findsOneWidget);
+    expect(counter('1'), findsOneWidget);
+  });
+
   appTest('two taps on the photo open only one details route', (tester) async {
     final repo = PendingRepository();
     await start(tester, repo);
@@ -303,7 +323,7 @@ void main() {
     await tester.tapAt(photoCenter);
     await tester.tapAt(photoCenter);
     await finishRoute(tester);
-    await tester.pageBack();
+    await tester.tap(find.byType(BackButton));
     await finishRoute(tester);
     expect(find.text('Знакомимся ближе'), findsNothing);
     expect(control('cat_card'), findsOneWidget);
@@ -427,6 +447,43 @@ void main() {
     expect(counter('0'), findsOneWidget);
   });
 
+  appTest('a photo stalled before its first byte can be retried', (
+    tester,
+  ) async {
+    final pending = Completer<void>();
+    images.waitForHeaders = pending.future;
+    final repo = PendingRepository();
+    await start(tester, repo);
+    final progress = find.descendant(
+      of: find.byType(CatPhoto),
+      matching: find.byType(CircularProgressIndicator),
+    );
+    expect(
+      tester.widget<CircularProgressIndicator>(progress).semanticsLabel,
+      'Загрузка фотографии',
+    );
+    await tester.pump(const Duration(seconds: 10));
+    expect(find.text('Фотография долго не загружается'), findsOneWidget);
+    images.waitForHeaders = null;
+    await tap(tester, 'retry_button');
+    await tester.runAsync(() async {
+      await precacheImage(
+        NetworkImage(sampleCat().imageUrl),
+        tester.element(find.byType(CatPhoto)),
+      );
+    });
+    pending.complete();
+    await tester.pump();
+    expect(find.text('Фотография долго не загружается'), findsNothing);
+    final image = find.descendant(
+      of: find.byType(CatPhoto),
+      matching: find.byType(RawImage),
+    );
+    expect(tester.widget<RawImage>(image).image, isNotNull);
+    expect(repo.cats, hasLength(1));
+    expect(counter('0'), findsOneWidget);
+  });
+
   for (final width in [320.0, 800.0]) {
     appTest('content remains usable at ${width.toInt()} x 480', (tester) async {
       tester.view.physicalSize = Size(width, 480);
@@ -442,4 +499,22 @@ void main() {
       expect(find.text('Breed b'), findsOneWidget);
     });
   }
+
+  testWidgets('last breed value scrolls above the system navigation bar', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 480);
+    tester.view.devicePixelRatio = 1;
+    tester.view.padding = const FakeViewPadding(bottom: 48);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(home: BreedDetailsPage(breed: sampleBreed())),
+    );
+    await tester.fling(find.byType(ListView), const Offset(0, -900), 1600);
+    await tester.pumpAndSettle();
+    expect(
+      tester.getRect(find.text('3 - 5 кг')).bottom,
+      lessThanOrEqualTo(432),
+    );
+  });
 }
