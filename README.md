@@ -30,7 +30,7 @@ APK для прямой установки подписан отладочным
 
 ## APK
 
-Версия **0.1.0+1** для Android 7.0 и новее. После сборки установочный файл находится в `build/app/outputs/flutter-apk/app-release.apk`. Размер проверенного APK — 47,0 МБ. [Скачать APK](https://github.com/UlyanaKozlova/cat_tinder/releases/download/v0.1.0/app-release.apk) · [Контрольная сумма и проверка подписи](QUALITY_GATES.md#проверки-с-настоящим-api)
+Версия **0.1.0+1** для Android 7.0 и новее. После сборки установочный файл находится в `build/app/outputs/flutter-apk/app-release.apk`. Размер проверенного APK — 47,0 МБ. [Скачать APK](https://github.com/UlyanaKozlova/cat_tinder/releases/download/v0.1.1/app-release.apk) · [Контрольная сумма актуального APK](https://github.com/UlyanaKozlova/cat_tinder/releases/tag/v0.1.1) · [Журнал проверок](QUALITY_GATES.md#проверки-с-настоящим-api)
 
 ## Запуск и проверки
 
